@@ -3794,7 +3794,7 @@ void ImDrawList3D::SetTexture(ImTextureRef tex_ref) {
     }
 }
 
-void ImDrawList3D::ResetTexture() { SetTexture(ImTextureID(0)); }
+void ImDrawList3D::ResetTexture() { SetTexture((ImTextureID)0); }
 
 #ifdef IMGUI_HAS_TEXTURES
 #define SET_TEX_REF(cmd, tex_ref) (cmd).TexRef = (tex_ref)
@@ -3883,7 +3883,7 @@ void ImDrawList3D::SortedMoveToImGuiDrawList() {
             unsigned int vtx_idx = (unsigned int)(*idx_out - idx_offset);
 
             // Get the texture for this triangle
-            const ImTextureRef invalid_tex = ImTextureID(0);
+            const ImTextureRef invalid_tex = (ImTextureID)0;
             ImTextureRef tri_tex = invalid_tex;
             for (int j = 0; j < _TextureBuffer.Size; j++)
                 if (vtx_idx >= _TextureBuffer[j].VtxIdx)
