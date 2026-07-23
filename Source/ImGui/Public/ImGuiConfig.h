@@ -19,6 +19,7 @@ enum ImGuiKey : int;
 typedef int ImGuiKeyChord;
 struct ImGuiContext;
 struct ImPlotContext;
+struct ImPlot3DContext;
 
 #define IM_ASSERT(Expr) ensure(Expr)
 
@@ -111,6 +112,10 @@ namespace ImGui
 
 #if WITH_IMPLOT
 		ImPlotContext* PrevPlotContext = nullptr;
+#endif
+
+#if WITH_IMPLOT3D
+		ImPlot3DContext* PrevPlot3DContext = nullptr;
 #endif
 	};
 

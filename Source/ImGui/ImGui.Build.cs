@@ -3,6 +3,7 @@
 public class ImGui : ModuleRules
 {
 	protected virtual bool WithImPlot => true;
+	protected virtual bool WithImPlot3D => true;
 	protected virtual bool WithNetImGui => true;
 
 	public ImGui(ReadOnlyTargetRules Target) : base(Target)
@@ -52,6 +53,17 @@ public class ImGui : ModuleRules
 		else
 		{
 			PublicDefinitions.Add("WITH_IMPLOT=0");
+		}
+
+		if (WithImPlot3D)
+		{
+			PublicDependencyModuleNames.Add("ImPlot3DLibrary");
+			PublicDefinitions.Add("IMPLOT3D_API=IMGUI_API");
+			PublicDefinitions.Add("WITH_IMPLOT3D=1");
+		}
+		else
+		{
+			PublicDefinitions.Add("WITH_IMPLOT3D=0");
 		}
 
 		if (WithNetImGui)

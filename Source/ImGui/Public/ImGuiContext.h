@@ -16,6 +16,7 @@ struct FSlateBrush;
 struct ImGuiContext;
 struct ImGuiViewport;
 struct ImPlotContext;
+struct ImPlot3DContext;
 struct ImTextureData;
 
 struct IMGUI_API FImGuiViewportData
@@ -63,6 +64,11 @@ public:
 	operator ImPlotContext*() const;
 #endif
 
+#if WITH_IMPLOT3D
+	/// Access to the underlying ImPlot3D context
+	operator ImPlot3DContext*() const;
+#endif
+
 private:
 	void Initialize();
 
@@ -76,6 +82,10 @@ private:
 
 #if WITH_IMPLOT
 	ImPlotContext* PlotContext = nullptr;
+#endif
+
+#if WITH_IMPLOT3D
+	ImPlot3DContext* Plot3DContext = nullptr;
 #endif
 
 	char IniFilenameUtf8[1024] = {};

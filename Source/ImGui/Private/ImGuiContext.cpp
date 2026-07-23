@@ -25,6 +25,9 @@ THIRD_PARTY_INCLUDES_START
 #if WITH_IMPLOT
 #include <implot.h>
 #endif
+#if WITH_IMPLOT3D
+#include <implot3d.h>
+#endif
 #if WITH_NETIMGUI
 #define NETIMGUI_IMPLEMENTATION
 #include <NetImgui_Api.h>
@@ -320,6 +323,10 @@ void FImGuiContext::Initialize()
 	PlotContext = ImPlot::CreateContext();
 #endif
 
+#if WITH_IMPLOT3D
+	Plot3DContext = ImPlot3D::CreateContext();
+#endif
+
 	ImGui::FScopedContext ScopedContext(AsShared());
 
 #if WITH_NETIMGUI
@@ -427,6 +434,14 @@ FImGuiContext::~FImGuiContext()
 	NetImgui::Shutdown();
 #endif
 
+#if WITH_IMPLOT3D
+	if (Plot3DContext)
+	{
+		ImPlot3D::DestroyContext(Plot3DContext);
+		Plot3DContext = nullptr;
+	}
+#endif
+
 #if WITH_IMPLOT
 	if (PlotContext)
 	{
@@ -527,6 +542,13 @@ FImGuiContext::operator ImGuiContext*() const
 FImGuiContext::operator ImPlotContext*() const
 {
 	return PlotContext;
+}
+#endif
+
+#if WITH_IMPLOT3D
+FImGuiContext::operator ImPlot3DContext*() const
+{
+	return Plot3DContext;
 }
 #endif
 

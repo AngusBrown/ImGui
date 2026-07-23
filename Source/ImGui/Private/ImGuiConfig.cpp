@@ -17,6 +17,27 @@ THIRD_PARTY_INCLUDES_START
 #include <imgui_draw.cpp>
 #include <imgui_tables.cpp>
 #include <imgui_widgets.cpp>
+// ImPlot3D is deliberately compiled BEFORE ImPlot, and the order is load-bearing.
+//
+// Both libraries define helper templates called ImHasFlag/ImFlipFlag. ImPlot's pair sits
+// at global scope (implot_internal.h); ImPlot3D's pair sits inside namespace ImPlot3D
+// (implot3d_internal.h). ImPlot3D's public flag enums (ImPlot3DFlags_, ImPlot3DAxisFlags_,
+// ...) are declared at global scope, so argument-dependent lookup on a call such as
+// ImHasFlag(plot.Flags, ImPlot3DFlags_Equal) pulls ::ImHasFlag into the overload set
+// alongside ImPlot3D::ImHasFlag and the call is ambiguous. Because everything here lands
+// in one translation unit, parsing ImPlot3D first means ::ImHasFlag simply does not exist
+// yet at those ~35 call sites.
+//
+// One call cannot be fixed by ordering: ImPlot3D::ImFlipFlag's own body calls ImHasFlag
+// unqualified, and being a template it is resolved at instantiation time -- i.e. after
+// implot.cpp has been parsed. That single call is explicitly qualified in the vendored
+// implot3d_internal.h; see Source/ThirdParty/ImPlot3DLibrary/README.md.
+#if WITH_IMPLOT3D
+#include <implot3d.cpp>
+#include <implot3d_demo.cpp>
+#include <implot3d_items.cpp>
+#include <implot3d_meshes.cpp>
+#endif
 #if WITH_IMPLOT
 #include <implot.cpp>
 MSVC_PRAGMA(warning(push))
@@ -137,6 +158,9 @@ ImGui::FScopedContext::FScopedContext(const TSharedPtr<FImGuiContext>& InContext
 #if WITH_IMPLOT
 	PrevPlotContext = ImPlot::GetCurrentContext();
 #endif
+#if WITH_IMPLOT3D
+	PrevPlot3DContext = ImPlot3D::GetCurrentContext();
+#endif
 
 	if (Context.IsValid())
 	{
@@ -144,12 +168,18 @@ ImGui::FScopedContext::FScopedContext(const TSharedPtr<FImGuiContext>& InContext
 #if WITH_IMPLOT
 		ImPlot::SetCurrentContext(*Context);
 #endif
+#if WITH_IMPLOT3D
+		ImPlot3D::SetCurrentContext(*Context);
+#endif
 	}
 	else
 	{
 		SetCurrentContext(nullptr);
 #if WITH_IMPLOT
 		ImPlot::SetCurrentContext(nullptr);
+#endif
+#if WITH_IMPLOT3D
+		ImPlot3D::SetCurrentContext(nullptr);
 #endif
 	}
 }
@@ -159,6 +189,9 @@ ImGui::FScopedContext::~FScopedContext()
 	SetCurrentContext(PrevContext);
 #if WITH_IMPLOT
 	ImPlot::SetCurrentContext(PrevPlotContext);
+#endif
+#if WITH_IMPLOT3D
+	ImPlot3D::SetCurrentContext(PrevPlot3DContext);
 #endif
 }
 
