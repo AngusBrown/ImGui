@@ -420,12 +420,58 @@ int32 SImGuiOverlay::OnPaint(const FPaintArgs& Args, const FGeometry& AllottedGe
 
 			OutDrawElements.PushClip(FSlateClippingZone(ClipRect));
 
+			const int32 VtxTotal = Vertices.Num();
+			const int32 IdxCount = (int32)DrawCmd.ElemCount;
+			// Scan this command's indices for out-of-range values against the vertex array.
+			const ImDrawIdx* Src = DrawList.IdxBuffer.Data + DrawCmd.IdxOffset;
+			uint32 MaxIdx = 0; bool bBadPos = false;
+			for (int32 e = 0; e < IdxCount; ++e)
+				MaxIdx = FMath::Max<uint32>(MaxIdx, (uint32)Src[e] + DrawCmd.VtxOffset);
+			// Scan the referenced vertices for non-finite positions.
+			for (int32 v = 0; v < VtxTotal; ++v)
+				if (!FMath::IsFinite(Vertices[v].Position.X) || !FMath::IsFinite(Vertices[v].Position.Y))
+				{
+					bBadPos = true; break;
+				}
+			if (MaxIdx >= (uint32)VtxTotal || bBadPos)
+				UE_LOG(LogTemp, Error,
+					TEXT("[ImGuiPaint] BAD  VtxTotal=%d MaxIdx=%u VtxOffset=%u Elem=%d NonFinitePos=%d"),
+					VtxTotal, MaxIdx, DrawCmd.VtxOffset, IdxCount, bBadPos ? 1 : 0);
+
+			// Slice ONLY the vertices this command references, and rebase its indices into
+			// that slice. VesCodes' original passed (Vertices.Num() - VtxOffset) -- the entire
+			// remaining array -- to every command, so a frame with N draw commands handed Slate
+			// N x the real vertex count (measured: 22x for a plot-heavy window). Slate copies
+			// each TArray, so that inflates one frame's vertex memory by the command count and
+			// eventually asks D3D12 for a buffer larger than the pool's max block, which fails
+			// with VRAM still free.
+			const ImDrawIdx* SrcIdx = DrawList.IdxBuffer.Data + DrawCmd.IdxOffset;
+
+			uint32 MinVtx = MAX_uint32, MaxVtx = 0;
+			for (uint32 e = 0; e < DrawCmd.ElemCount; ++e)
+			{
+				const uint32 v = (uint32)SrcIdx[e] + DrawCmd.VtxOffset;
+				MinVtx = FMath::Min(MinVtx, v);
+				MaxVtx = FMath::Max(MaxVtx, v);
+			}
+			if (MinVtx > MaxVtx || MaxVtx >= (uint32)Vertices.Num())
+			{
+				OutDrawElements.PopClip();
+				continue; // degenerate or out-of-range: skip rather than submit garbage
+			}
+
+			const uint32 Span = MaxVtx - MinVtx + 1;
+			TArray<SlateIndex> CmdIndices;
+			CmdIndices.SetNumUninitialized(DrawCmd.ElemCount);
+			for (uint32 e = 0; e < DrawCmd.ElemCount; ++e)
+			{
+				CmdIndices[e] = (SlateIndex)(((uint32)SrcIdx[e] + DrawCmd.VtxOffset) - MinVtx);
+			}
+
 			FSlateDrawElement::MakeCustomVerts(
 				OutDrawElements, LayerId, TextureBrush.GetRenderingResource(),
-				TArray(Vertices.GetData() + DrawCmd.VtxOffset, Vertices.Num() - DrawCmd.VtxOffset),
-				TArray(Indices.GetData() + DrawCmd.IdxOffset, DrawCmd.ElemCount),
-				nullptr, 0, 0
-			);
+				TArray<FSlateVertex>(Vertices.GetData() + MinVtx, Span),
+				CmdIndices, nullptr, 0, 0);
 
 			OutDrawElements.PopClip();
 		}
